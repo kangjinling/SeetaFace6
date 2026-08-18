@@ -1,0 +1,6 @@
+<resources>
+    <string name="app_name">SeetaFace6Demo</string>
+    <string name="click_to_detect">Click to detect</string>
+    <string name="copy_face_engine_models">Copy face engine models</string>
+    <string name="please_restart_device_or_app">请尝试重启应用或重启设备(Err: %d)</string>
+</resources>
