@@ -1,95 +1,120 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/activity_main"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:clipChildren="false"
-    android:orientation="vertical">
+    android:layout_height="match_parent"
+    android:background="#000000"
+    android:keepScreenOn="true">
 
-    <RelativeLayout
+    <!-- 平板主视图：相机预览与人脸框均占满屏幕。 -->
+    <!-- 竖屏下按相机 4:3 帧旋转后的 3:4 比例等比显示，避免全屏拉伸。 -->
+    <com.promise.seetaface6.camera.CameraPreview2
+        android:id="@+id/camera_preview"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="match_parent"
+        android:layout_gravity="center" />
 
-        <FrameLayout
-            android:id="@+id/preview_frame"
-            android:layout_width="320dp"
-            android:layout_height="240dp"
-            android:layout_gravity="center_horizontal">
+    <!-- 与预览使用相同的 3:4 测量规则，确保框与画面严格重合。 -->
+    <com.promise.seetaface6.view.FaceRectView
+        android:id="@+id/face_rect_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:clickable="false"
+        android:focusable="false" />
 
-            <com.promise.seetaface6.camera.CameraPreview2
-                android:id="@+id/camera_preview"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+    <!-- 识别命中后展示注册时保存的头像；注册页默认隐藏。 -->
+    <ImageView
+        android:id="@+id/iv_recognized_portrait"
+        android:layout_width="124dp"
+        android:layout_height="124dp"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="28dp"
+        android:layout_marginEnd="28dp"
+        android:background="#CCFFFFFF"
+        android:contentDescription="已识别人员头像"
+        android:padding="3dp"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
 
-            <!-- 人脸框叠加层：盖在预览之上，不拦截触摸 -->
-            <com.promise.seetaface6.view.FaceRectView
-                android:id="@+id/face_rect_view"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:clickable="false"
-                android:focusable="false" />
-        </FrameLayout>
+    <!-- 顶部识别状态，悬浮显示，不压缩预览区域。 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:background="#99000000"
+        android:orientation="vertical"
+        android:paddingStart="24dp"
+        android:paddingTop="14dp"
+        android:paddingEnd="24dp"
+        android:paddingBottom="14dp">
 
-        <!--        <SurfaceView-->
-        <!--            android:id="@+id/surfaceViewOverlap"-->
-        <!--            android:layout_width="match_parent"-->
-        <!--            android:layout_height="450dp"-->
-        <!--            android:layout_gravity="center_horizontal" />-->
-
-        <LinearLayout
+        <TextView
+            android:id="@+id/txt_name"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:layout_marginTop="15dp"
-            android:layout_below="@+id/preview_frame">
+            android:gravity="center"
+            android:maxLines="2"
+            android:textColor="#FFFFFFFF"
+            android:textSize="22sp"
+            android:textStyle="bold" />
 
-            <!-- 调试信息条：模型目录 / 文件数 / 最近帧检测结果（排查“检测不出”用，可删） -->
-            <TextView
-                android:id="@+id/tv_debug"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="#22000000"
-                android:padding="4dp"
-                android:textSize="11sp"
-                android:textColor="#33ff66"
-                android:text="调试信息加载中…" />
+        <TextView
+            android:id="@+id/tv_debug"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:maxLines="2"
+            android:text="调试信息加载中…"
+            android:textColor="#FF7CFF9A"
+            android:textSize="12sp" />
+    </LinearLayout>
 
-            <TextView
-                android:id="@+id/txt_name"
-                android:layout_width="150dp"
-                android:layout_height="40dp"
-                android:background="@color/black"
-                android:gravity="center"
-                android:text=""
-                android:textColor="@color/white"
-                android:visibility="visible" />
+    <!-- 底部控制区：半透明悬浮，不占用相机布局高度。 -->
+    <LinearLayout
+        android:id="@+id/register_panel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="#B3000000"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="32dp"
+        android:paddingTop="18dp"
+        android:paddingEnd="32dp"
+        android:paddingBottom="18dp">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-                <EditText
-                    android:id="@+id/et_registername"
-                    android:layout_width="100dp"
-                    android:layout_height="55dp"
-                    android:gravity="left"
-                    android:hint="enter name" />
+        <EditText
+            android:id="@+id/et_registername"
+            android:layout_width="0dp"
+            android:layout_height="52dp"
+            android:layout_weight="1"
+            android:background="#FFFFFFFF"
+            android:gravity="center_vertical"
+            android:hint="输入姓名或工号"
+            android:inputType="text"
+            android:maxLines="1"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:textColor="#FF202020"
+            android:textColorHint="#FF808080"
+            android:textSize="18sp" />
 
-                <Button
-                    android:id="@+id/btn_register"
-                    android:layout_width="100dp"
-                    android:layout_height="50dp"
-                    android:gravity="right"
-                    android:text="注册人脸" />
-            </LinearLayout>
+        <Button
+            android:id="@+id/btn_register"
+            android:layout_width="140dp"
+            android:layout_height="52dp"
+            android:layout_marginStart="16dp"
+            android:text="采样注册"
+            android:textSize="18sp" />
+    </LinearLayout>
 
-            <ImageView
-                android:id="@+id/iv_preview"
-                android:layout_width="160dp"
-                android:layout_height="120dp"/>
-        </LinearLayout>
-    </RelativeLayout>
+    <!-- 保留该 View 的 id 兼容现有 Java 字段；主流程不再显示小尺寸预览。 -->
+    <ImageView
+        android:id="@+id/iv_preview"
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:visibility="gone" />
+
 </FrameLayout>

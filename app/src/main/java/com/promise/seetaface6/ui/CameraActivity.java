@@ -20,8 +20,8 @@ import com.seetaface.v6.SeetaUtils;
 import com.promise.seetaface6.camera.CameraPreview2;
 import com.promise.seetaface6.camera.CameraPreviewThread;
 import com.promise.seetaface6.util.AppConfig;
-import com.promise.seetaface6.util.DetectorEngine;
 import com.promise.seetaface6.util.FaceFeatureStore;
+import com.promise.seetaface6.util.FacePortraitStore;
 import com.promise.seetaface6.view.FaceRectView;
 import com.promise.seetaface6.R;
 
@@ -47,26 +47,37 @@ public class CameraActivity extends Activity {
     private CameraPreviewThread mCameraPreviewThread;
 
     // 识别结果 / 注册 UI
+    public static final String EXTRA_MODE = "camera_mode";
+    public static final String MODE_REGISTER = "register";
+    public static final String MODE_RECOGNIZE = "recognize";
+
     private TextView mNameText;
     private EditText mEtName;
     private Button mBtnRegister;
     private TextView mDebugText;
+    private ImageView mRecognizedPortrait;
+    private String mPortraitName;
+    private android.view.View mRegisterPanel;
+    private boolean mRegisterMode;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         SeetaUtils.init(getApplicationContext());
         setContentView(R.layout.activity_camera);
-
-        DetectorEngine.initEngine();
+        mRegisterMode = MODE_REGISTER.equals(resolveMode());
 
         initView();
+        // 引擎由应用级 FaceEngineThread 常驻管理，页面切换时不再销毁或重建。
         initData();
 
         // 接线上已有的注册 UI 元素
         mNameText = findViewById(R.id.txt_name);
         mEtName = findViewById(R.id.et_registername);
         mBtnRegister = findViewById(R.id.btn_register);
+        mRecognizedPortrait = findViewById(R.id.iv_recognized_portrait);
+        mRegisterPanel = findViewById(R.id.register_panel);
+        mRegisterPanel.setVisibility(mRegisterMode ? android.view.View.VISIBLE : android.view.View.GONE);
 
         // 调试信息条：初始化后展示模型目录与文件数（排查“检测不出”用）
         mDebugText = findViewById(R.id.tv_debug);
@@ -76,21 +87,34 @@ public class CameraActivity extends Activity {
         mCameraPreviewThread.setOnRecognitionListener(new CameraPreviewThread.OnRecognitionListener() {
             @Override
             public void onResult(final String name, final float score, final int age,
-                                 final int gender, final Rect faceRect, final int frameWidth, final int frameHeight) {
+                                 final int gender, final Rect faceRect, final int frameWidth, final int frameHeight,
+                                 final String hint, final boolean stable) {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
                         String g = (gender == 0) ? "男" : "女";
-                        if ("未注册".equals(name)) {
-                            mNameText.setText("未注册  age=" + age + " " + g);
+                        if (faceRect == null) {
+                            mNameText.setText(hint);
+                        } else if (mRegisterMode && "未注册".equals(name)) {
+                            mNameText.setText(hint + "  age=" + age + " " + g);
+                        } else if (!mRegisterMode && "未注册".equals(name)) {
+                            mNameText.setText("未识别到已注册人员  age=" + age + " " + g);
                         } else {
-                            mNameText.setText(name + "  " + String.format("%.3f", score)
+                            mNameText.setText(hint + "\n" + name + "  " + String.format("%.3f", score)
                                     + "  age=" + age + " " + g);
                         }
+                        updateRecognizedPortrait(!mRegisterMode && !"未注册".equals(name) ? name : null);
             // 画人脸框：有脸出框，无脸清框；传入预览旋转角做坐标映射
-            if (faceRect != null) {
-                int disp = mCameraPreview.getDisplayOrientation();
-                mFaceRectView.setFace(faceRect, frameWidth, frameHeight, disp);
+                        if (faceRect != null) {
+                            // 检测输入已按竖屏方向旋正，矩形坐标无需再次旋转。
+                            int disp = 0;
+                            boolean mirrorX = mCameraPreview.isPreviewMirrored();
+                            android.util.Log.i("FaceTrace", "UI setFace rect=" + faceRect
+                                    + ", frame=" + frameWidth + "x" + frameHeight
+                                    + ", orientation=" + disp + ", mirrorX=" + mirrorX
+                                    + ", preview=" + mCameraPreview.getWidth() + "x" + mCameraPreview.getHeight()
+                                    + ", overlay=" + mFaceRectView.getWidth() + "x" + mFaceRectView.getHeight());
+                            mFaceRectView.setFace(faceRect, frameWidth, frameHeight, disp, mirrorX);
             } else {
                 mFaceRectView.clear();
             }
@@ -105,9 +129,15 @@ public class CameraActivity extends Activity {
         mBtnRegister.setOnClickListener(new android.view.View.OnClickListener() {
             @Override
             public void onClick(android.view.View v) {
-                float[] feat = mCameraPreviewThread.getLastFeature();
+                if (!mRegisterMode) {
+                    return;
+                }
+                float[] feat = mCameraPreviewThread.getRegisterFeature();
                 if (feat == null) {
-                    Toast.makeText(CameraActivity.this, "请正对摄像头，等检测到人脸后再注册", Toast.LENGTH_SHORT).show();
+                    int count = mCameraPreviewThread.getRegisterSampleCount();
+                    Toast.makeText(CameraActivity.this,
+                            "请正对摄像头保持稳定，正在采样 " + count + "/" + AppConfig.REGISTER_FEATURE_SAMPLE_COUNT,
+                            Toast.LENGTH_SHORT).show();
                     return;
                 }
                 String name = mEtName.getText().toString().trim();
@@ -115,19 +145,57 @@ public class CameraActivity extends Activity {
                     Toast.makeText(CameraActivity.this, "请输入姓名/工号", Toast.LENGTH_SHORT).show();
                     return;
                 }
+                Bitmap portrait = mCameraPreviewThread.getRegisterPortrait();
+                if (portrait == null) {
+                    Toast.makeText(CameraActivity.this, "头像尚未准备好，请保持正对摄像头后重试", Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 FaceFeatureStore.getInstance(CameraActivity.this).register(name, feat);
+                boolean portraitSaved = new FacePortraitStore(CameraActivity.this).save(name, portrait);
+                portrait.recycle();
                 int total = FaceFeatureStore.getInstance(CameraActivity.this).size();
-                Toast.makeText(CameraActivity.this, "已注册：" + name + "，当前库 " + total + " 人", Toast.LENGTH_SHORT).show();
+                String result = portraitSaved ? "已注册并保存头像：" : "特征已注册，但头像保存失败：";
+                Toast.makeText(CameraActivity.this, result + name + "，当前库 " + total + " 人", Toast.LENGTH_SHORT).show();
+                mCameraPreviewThread.clearRegisterSamples();
                 mEtName.setText("");
             }
         });
     }
 
+    /** 识别命中后显示注册时保存的头像；无命中、无头像或注册页均隐藏。 */
+    private void updateRecognizedPortrait(String name) {
+        if (mRecognizedPortrait == null) {
+            return;
+        }
+        if (TextUtils.isEmpty(name)) {
+            mPortraitName = null;
+            mRecognizedPortrait.setImageDrawable(null);
+            mRecognizedPortrait.setVisibility(android.view.View.GONE);
+            return;
+        }
+        if (!name.equals(mPortraitName)) {
+            mPortraitName = name;
+            Bitmap portrait = new FacePortraitStore(this).load(name);
+            if (portrait == null) {
+                mRecognizedPortrait.setImageDrawable(null);
+                mRecognizedPortrait.setVisibility(android.view.View.GONE);
+                return;
+            }
+            mRecognizedPortrait.setImageBitmap(portrait);
+        }
+        mRecognizedPortrait.setVisibility(android.view.View.VISIBLE);
+    }
+
+    /** 子页面可覆写此方法指定固定模式；基类仍兼容 EXTRA_MODE 方式启动。 */
+    protected String resolveMode() {
+        return getIntent().getStringExtra(EXTRA_MODE);
+    }
+
     @Override
     protected void onDestroy() {
-        super.onDestroy();
+        // Engine 在 CameraPreviewThread 中创建和使用，先停工作线程并在其线程内释放。
         mCameraPreviewThread.stop();
-        DetectorEngine.destroy();
+        super.onDestroy();
     }
 
     private void initView() {

@@ -6,10 +6,10 @@ public class FaceAntiSpoofing {
 
     private static final String TAG = "FaceAntiSpoofing";
 
-    private static final int STATUS_REAL = 0;   ///< 真实人脸
-    private static final int STATUS_SPOOF = 1;  ///< 攻击人脸（假人脸）
-    private static final int STATUS_FUZZY = 2;  ///< 无法判断（人脸成像质量不好）
-    private static final int STATUS_DETECTING = 3;  ///< 正在检测
+    public static final int STATUS_REAL = 0;        ///< 真实人脸
+    public static final int STATUS_SPOOF = 1;       ///< 攻击人脸（假人脸）
+    public static final int STATUS_FUZZY = 2;       ///< 无法判断（人脸成像质量不好）
+    public static final int STATUS_DETECTING = 3;   ///< 正在检测
 
     public static final int PROPERTY_NUMBER_THREADS = 4;
     public static final int PROPERTY_ARM_CPU_MODE = 5;
@@ -60,4 +60,16 @@ public class FaceAntiSpoofing {
 
     private native void nativeSetProperty(int type, double value);
     private native double nativeGetProperty(int type);
+
+    public int predictVideo(SeetaImageData imageData, SeetaRect rect, SeetaPointF[] pointFs) {
+        return nativePredictVideo(imageData, rect, pointFs);
+    }
+
+    public void resetVideo() {
+        nativeResetVideo();
+    }
+
+    public void setVideoFrameCount(int number) {
+        nativeSetVideoFrameCount(number);
+    }
 }

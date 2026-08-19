@@ -20,6 +20,8 @@ public class FaceRectView extends View {
     private int mFrameWidth;
     private int mFrameHeight;
     private int mDisplayOrientation = 0;
+    /** 前置摄像头预览通常为自拍镜像，框层必须使用相同的水平镜像。 */
+    private boolean mMirrorX;
 
     public FaceRectView(Context context) {
         super(context);
@@ -36,10 +38,12 @@ public class FaceRectView extends View {
     }
 
     private void init() {
-        mPaint.setColor(Color.GREEN);
+        mPaint.setColor(Color.rgb(0, 255, 170));
         mPaint.setStyle(Paint.Style.STROKE);
-        mPaint.setStrokeWidth(4f);
+        mPaint.setStrokeWidth(8f);
         mPaint.setAntiAlias(true);
+        mPaint.setShadowLayer(6f, 0f, 0f, Color.BLACK);
+        setLayerType(View.LAYER_TYPE_SOFTWARE, mPaint);
     }
 
     /**
@@ -47,11 +51,16 @@ public class FaceRectView extends View {
      * face 为 null 即清框。
      */
     public void setFace(Rect face, int frameWidth, int frameHeight, int displayOrientation) {
+        setFace(face, frameWidth, frameHeight, displayOrientation, false);
+    }
+
+    public void setFace(Rect face, int frameWidth, int frameHeight, int displayOrientation, boolean mirrorX) {
         mFaceRect = face;
         mFrameWidth = frameWidth;
         mFrameHeight = frameHeight;
         mDisplayOrientation = ((displayOrientation % 360) + 360) % 360;
-        postInvalidate();
+        mMirrorX = mirrorX;
+        postInvalidateOnAnimation();
     }
 
     public void clear() {
@@ -70,6 +79,10 @@ public class FaceRectView extends View {
         if (viewW == 0 || viewH == 0) {
             return;
         }
+        android.util.Log.d("FaceTrace", "DRAW source=" + mFaceRect
+                + ", frame=" + mFrameWidth + "x" + mFrameHeight
+                + ", view=" + viewW + "x" + viewH
+                + ", orientation=" + mDisplayOrientation);
 
         // 旋转 90/270 时，显示后图像宽高互换
         boolean swap = (mDisplayOrientation == 90 || mDisplayOrientation == 270);
@@ -90,11 +103,38 @@ public class FaceRectView extends View {
         float maxX = Math.max(Math.max(pts[0], pts[2]), Math.max(pts[4], pts[6]));
         float minY = Math.min(Math.min(pts[1], pts[3]), Math.min(pts[5], pts[7]));
         float maxY = Math.max(Math.max(pts[1], pts[3]), Math.max(pts[5], pts[7]));
+        if (mMirrorX) {
+            float mirroredMinX = dispW - maxX;
+            float mirroredMaxX = dispW - minX;
+            minX = mirroredMinX;
+            maxX = mirroredMaxX;
+        }
 
-        float left = minX * viewW / dispW;
-        float top = minY * viewH / dispH;
-        float right = maxX * viewW / dispW;
-        float bottom = maxY * viewH / dispH;
+        // 预览画面以等比方式居中显示：先算实际画面区域，再叠加黑边偏移。
+        float imageAspect = (float) dispW / dispH;
+        float viewAspect = (float) viewW / viewH;
+        float previewW;
+        float previewH;
+        float offsetX;
+        float offsetY;
+        if (viewAspect > imageAspect) {
+            previewH = viewH;
+            previewW = previewH * imageAspect;
+            offsetX = (viewW - previewW) / 2f;
+            offsetY = 0f;
+        } else {
+            previewW = viewW;
+            previewH = previewW / imageAspect;
+            offsetX = 0f;
+            offsetY = (viewH - previewH) / 2f;
+        }
+        float left = offsetX + minX * previewW / dispW;
+        float top = offsetY + minY * previewH / dispH;
+        float right = offsetX + maxX * previewW / dispW;
+        float bottom = offsetY + maxY * previewH / dispH;
+        android.util.Log.i("FaceTrace", "DRAW mapped=[" + left + "," + top + ","
+                + right + "," + bottom + "], preview=" + previewW + "x" + previewH
+                + ", offset=" + offsetX + "," + offsetY + ", mirrorX=" + mMirrorX);
         canvas.drawRect(left, top, right, bottom, mPaint);
     }
 

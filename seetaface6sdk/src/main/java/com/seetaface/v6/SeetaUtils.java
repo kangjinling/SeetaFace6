@@ -17,7 +17,7 @@ import java.util.Arrays;
 public final class SeetaUtils {
     private static final String TAG = "SeetaUtils";
 
-    /** 模型目录名，拼到 SD 卡（或 App 私有外部目录）根路径之后 */
+    /** 模型固定保存到公共存储根目录：/sdcard/SeetaFace6/models/ */
     public static final String SEETA_FACE_MODEL_PATH = "/SeetaFace6/models/";
 
     private static Context sContext;
@@ -28,25 +28,10 @@ public final class SeetaUtils {
     }
 
     /**
-     * 模型根目录：
-     * 直接用 App 私有外部目录（getExternalFilesDirs），若设备有可移动 SD 卡则优先落 SD 卡。
-     * 该目录属于 App 私有，全 Android 版本、无需任何存储权限（含 MANAGE_EXTERNAL_STORAGE）即可读写，
-     * 引擎照常加载。这样模型“在 SD 卡上”且不会被“所有文件访问权限”卡死。
+     * 模型根目录固定为公共存储根目录 /sdcard/SeetaFace6/models/。
+     * Android 11+ 由上层申请 MANAGE_EXTERNAL_STORAGE；Android 10 及以下使用读写存储权限。
      */
     private static String getModelRoot() {
-        if (sContext != null) {
-            File[] dirs = sContext.getExternalFilesDirs(null);
-            if (dirs != null && dirs.length > 0) {
-                // 倒序取最后一个非空目录：有可移动 SD 卡时通常是它；否则是主外部存储
-                for (int i = dirs.length - 1; i >= 0; i--) {
-                    if (dirs[i] != null) {
-                        return dirs[i].getAbsolutePath() + SEETA_FACE_MODEL_PATH;
-                    }
-                }
-            }
-            return sContext.getExternalFilesDir(null).getAbsolutePath() + SEETA_FACE_MODEL_PATH;
-        }
-        // 兜底（理论上不会走到）
         return Environment.getExternalStorageDirectory().getAbsolutePath() + SEETA_FACE_MODEL_PATH;
     }
 
@@ -191,7 +176,7 @@ public final class SeetaUtils {
             for (String model : assetsModels) {
                 File destModelFile = new File(modelPath + model);
                 String fileName = "models/" + model;
-                if(isAssetsFileIdentical(context,fileName,destModelFile)){
+                if (!isAssetsFileIdentical(context, fileName, destModelFile)) {
                     return true;
                 }
             }

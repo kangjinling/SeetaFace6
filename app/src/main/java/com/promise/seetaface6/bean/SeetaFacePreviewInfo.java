@@ -13,6 +13,10 @@ public class SeetaFacePreviewInfo {
     private int gender;
 
     private float[] feat;
+    /** 本帧是否刚完成关键点与特征提取；采样、比对只能消费新鲜特征。 */
+    private boolean featureFresh;
+    /** 静默活体状态，取 FaceAntiSpoofing.STATUS_*。 */
+    private int livenessStatus = -1;
 
     private int pid;
 
@@ -68,6 +72,22 @@ public class SeetaFacePreviewInfo {
 
     public void setFeat(float[] feat) {
         this.feat = feat;
+    }
+
+    public boolean isFeatureFresh() {
+        return featureFresh;
+    }
+
+    public void setFeatureFresh(boolean featureFresh) {
+        this.featureFresh = featureFresh;
+    }
+
+    public int getLivenessStatus() {
+        return livenessStatus;
+    }
+
+    public void setLivenessStatus(int livenessStatus) {
+        this.livenessStatus = livenessStatus;
     }
 
     public int getPid() {

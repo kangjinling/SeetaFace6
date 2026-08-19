@@ -6,8 +6,15 @@
         android:name="android.hardware.camera"
         android:required="false" />
 
-    <!-- 模型、特征库和日志均位于 getExternalFilesDir() 的 App 私有目录，无需存储权限。 -->
+    <!-- 模型固定保存到 /sdcard/SeetaFace6/models/，需按 Android 版本申请相应存储权限。 -->
     <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
 
     <application
         android:allowBackup="true"
@@ -15,11 +22,26 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
+        android:requestLegacyExternalStorage="true"
         android:theme="@style/Theme.SeetaFace6Demo">
-        <activity android:name="com.promise.seetaface6.ui.CameraActivity">
-
-        </activity>
-        <activity android:name="com.promise.seetaface6.ui.MainActivity">
+        <activity
+            android:name="com.promise.seetaface6.ui.CameraActivity"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity
+            android:name="com.promise.seetaface6.ui.FaceRegisterActivity"
+            android:label="人脸采样注册"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity
+            android:name="com.promise.seetaface6.ui.FaceRecognizeActivity"
+            android:label="人脸实时识别"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden" />
+        <activity
+            android:name="com.promise.seetaface6.ui.MainActivity"
+            android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 

@@ -1,6 +1,5 @@
 package com.promise.seetaface6.camera;
 
-import android.app.Activity;
 import android.content.Context;
 import android.graphics.ImageFormat;
 import android.graphics.SurfaceTexture;
@@ -205,6 +204,31 @@ public class CameraPreview2 extends TextureView implements TextureView.SurfaceTe
         mCamera.setDisplayOrientation(displayOrientation);
         mRotation = displayOrientation;
         mDisplayOrientation = displayOrientation;
+        requestLayout();
+    }
+
+    /**
+     * 保持相机显示比例：竖屏旋转 90/270 后，640×480 帧显示为 480×640（3:4）。
+     * View 居中留黑边而不是强制铺满，避免人物被横向或纵向拉伸。
+     */
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        int availableWidth = MeasureSpec.getSize(widthMeasureSpec);
+        int availableHeight = MeasureSpec.getSize(heightMeasureSpec);
+        if (availableWidth == 0 || availableHeight == 0) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            return;
+        }
+        // 预览源是 640×480，竖屏显示后为 480×640，即宽高比 3:4。
+        float aspect = (mDisplayOrientation == 90 || mDisplayOrientation == 270)
+                ? 3f / 4f : 4f / 3f;
+        int measuredWidth = availableWidth;
+        int measuredHeight = Math.round(measuredWidth / aspect);
+        if (measuredHeight > availableHeight) {
+            measuredHeight = availableHeight;
+            measuredWidth = Math.round(measuredHeight * aspect);
+        }
+        setMeasuredDimension(measuredWidth, measuredHeight);
     }
 
     public int getCameraRotation() {
@@ -216,31 +240,27 @@ public class CameraPreview2 extends TextureView implements TextureView.SurfaceTe
         return mDisplayOrientation;
     }
 
+    /** 前置相机预览按自拍习惯为镜像显示，叠加层需同步水平镜像。 */
+    public boolean isPreviewMirrored() {
+        return mCameraInfo != null
+                && mCameraInfo.facing == Camera.CameraInfo.CAMERA_FACING_FRONT;
+    }
+
     /**
      * 计算让预览“正立”显示所需的旋转角（顺时针）：
      * 前置相机用 (info.orientation + 屏幕旋转) 再取镜像补偿；后置用 (info.orientation - 屏幕旋转)。
      * 人脸框层用同一个角度把检测图（sensor 方向）坐标映射到屏幕显示坐标。
      */
     private int computeDisplayOrientation(Camera.CameraInfo info) {
-        int degrees = 0;
-        if (getContext() instanceof Activity) {
-            int rotation = ((Activity) getContext())
-                    .getWindowManager().getDefaultDisplay().getRotation();
-            switch (rotation) {
-                case Surface.ROTATION_0:   degrees = 0;   break;
-                case Surface.ROTATION_90:  degrees = 90;  break;
-                case Surface.ROTATION_180: degrees = 180; break;
-                case Surface.ROTATION_270: degrees = 270; break;
-            }
-        }
+        // Activity 已锁定竖屏，显示旋转只由传感器安装方向决定；不再读取物理屏幕旋转，
+        // 避免平板横放时画面方向和检测帧坐标系出现不一致。
         int result;
         if (info.facing == Camera.CameraInfo.CAMERA_FACING_FRONT) {
-            result = (info.orientation + degrees) % 360;
-            result = (360 - result) % 360;
+            result = (360 - info.orientation) % 360;
         } else {
-            result = (info.orientation - degrees + 360) % 360;
+            result = info.orientation;
         }
-        Log.i(TAG, "displayOrientation=" + result);
+        Log.i(TAG, "portrait displayOrientation=" + result);
         return result;
     }
 }
